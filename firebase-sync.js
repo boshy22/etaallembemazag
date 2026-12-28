@@ -73,6 +73,7 @@ async function load(u) {
   else if (cloud && (!owner || (dirty && newer))) apply(merge(cloud, snapshot()));
   else if (cloud && !dirty) apply(cloud);
   if (!pref.name && u.displayName) { pref.name = u.displayName.split(' ')[0]; put('oopq-pref', pref) }
+  if (signup) { Object.assign(pref, signup); signup = null; put('oopq-pref', pref) }
   if (cloud) put('fb-time', String(t));
   ready = true; render(); await push();
 }
@@ -262,8 +263,124 @@ b.onclick = signIn;
 paint();
 new MutationObserver(inDialog).observe(document.body, { childList: true });
 
+
+/* ===== صفحة تسجيل الدخول وإنشاء الحساب ===== */
+document.head.append(el('style', { textContent: `
+dialog.um-d{display:none}
+.lg{position:fixed;inset:0;z-index:9999;overflow:auto;background:var(--bg);color:var(--ink);display:flex;padding:64px 16px 24px}
+.lg-wrap{margin:auto;display:flex;flex-wrap:wrap;gap:28px;align-items:center;justify-content:center;width:min(1100px,100%)}
+.lg-art{flex:1 1 380px;max-width:560px}.lg-art img{width:100%;display:block;border-radius:28px}
+.lg-card{flex:0 1 460px;width:100%;background:var(--card);border-radius:28px;padding:28px;box-shadow:var(--shadow);display:grid;gap:12px;text-align:center}
+.lg-card h1,.lg-card p{margin:0}
+.lg-f{position:relative;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:18px;padding:0 14px;text-align:start}
+.lg-f:focus-within{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri)}
+.lg-f .ic{color:var(--pri);flex:none}
+.lg-f input,.lg-f select{flex:1;min-width:0;border:0;background:var(--card);color:var(--ink);padding:14px 0;font:inherit;outline:0}
+.lg button{font:inherit;cursor:pointer}
+.lg-link{border:0;background:none;color:var(--pri);font-weight:700;padding:4px}
+.lg-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.lg-main,.lg-g{display:flex;gap:10px;justify-content:center;align-items:center;padding:13px;border-radius:99px;border:1px solid var(--pri)}
+.lg-main{background:linear-gradient(135deg,var(--pri2),var(--deep));color:#fff;font-weight:700}
+.lg-g{background:none;color:var(--ink)}
+.lg button:disabled{opacity:.6}
+.lg-msg{color:var(--bad);min-height:1.4em}
+.lg-theme{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:12px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center}
+@media(min-width:900px){.lg-art{order:1}}
+.lg-g b{color:#4285f4;font-size:1.3rem}
+@media(max-width:760px){.lg-art{flex-basis:100%;max-width:300px}.lg-card{flex-basis:100%;padding:20px}}` }));
+Object.assign(P_, {
+  lock: 'M6 11h12v10H6zM8 11V8a4 4 0 018 0v3',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 100 6 3 3 0 000-6z',
+  phone: 'M7 2h10v20H7zM11 18h2',
+  cal: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5'
+});
+
+let gateEl = null, mode = 'in', signup = null;
+const ERR = {
+  'auth/invalid-credential': 'الإيميل أو كلمة المرور غلط.',
+  'auth/wrong-password': 'الإيميل أو كلمة المرور غلط.',
+  'auth/user-not-found': 'الإيميل أو كلمة المرور غلط.',
+  'auth/invalid-email': 'الإيميل مكتوب غلط.',
+  'auth/email-already-in-use': 'الإيميل ده ليه حساب بالفعل. سجّل دخول.',
+  'auth/weak-password': 'كلمة المرور لازم تكون 6 حروف على الأقل.',
+  'auth/too-many-requests': 'محاولات كتير، استنى شوية وجرب تاني.',
+  'auth/network-request-failed': 'مفيش اتصال بالنت.',
+  'auth/operation-not-allowed': 'الدخول بالإيميل لسه متفعلش في Firebase.'
+};
+const say = m => { const n = gateEl && gateEl.querySelector('.lg-msg'); if (n) n.textContent = m };
+const fail = e => say(ERR[e.code] || 'حصلت مشكلة: ' + (e.code || e.message));
+const keep = on => auth.setPersistence(on ? 'local' : 'session');
+
+function field(icon, label, props) {
+  const input = el('input', Object.assign({ placeholder: label, ariaLabel: label, required: true }, props));
+  const box = el('label', { className: 'lg-f' }, ic(icon), input);
+  if (props.type === 'password') box.append(el('button', { type: 'button', className: 'lg-link', ariaLabel: 'إظهار كلمة المرور',
+    onclick: () => { input.type = input.type === 'password' ? 'text' : 'password' } }, ic('eye')));
+  return { box, input };
+}
+
+function drawGate() {
+  const up = mode === 'up', dark = pref.theme === 'dark';
+  const email = field('mail', 'البريد الإلكتروني', { type: 'email', autocomplete: 'email', dir: 'auto' });
+  const pass = field('lock', 'كلمة المرور', { type: 'password', minLength: 6, autocomplete: up ? 'new-password' : 'current-password' });
+  const remember = el('input', { type: 'checkbox', checked: true });
+  const go = el('button', { className: 'lg-main' }, ic(up ? 'user' : 'out'), up ? 'إنشاء الحساب' : 'تسجيل الدخول');
+  const link = (text, f) => el('button', { type: 'button', className: 'lg-link', onclick: f }, text);
+  const to = m => () => { mode = m; drawGate() };
+  const fields = [];
+  let name, birth, year, phone;
+  if (up) {
+    const now = new Date().getFullYear();
+    name = field('user', 'الاسم', { autocomplete: 'name' });
+    birth = field('cal', 'مواليد سنة كام', { type: 'number', min: 1970, max: now - 14, inputMode: 'numeric' });
+    year = el('select', { required: true, ariaLabel: 'الفرقة' },
+      ...[['', 'دفعة كام؟'], ['1', 'أولى'], ['2', 'تانية'], ['3', 'تالتة'], ['4', 'رابعة']].map(([value, textContent]) => el('option', { value, textContent })));
+    phone = field('phone', 'رقم الموبايل', { type: 'tel', pattern: '01[0125][0-9]{8}', title: '11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015', autocomplete: 'tel', dir: 'auto' });
+    fields.push(name.box, birth.box, el('label', { className: 'lg-f' }, ic('book'), year), email.box, phone.box, pass.box);
+  } else fields.push(email.box, pass.box, div('lg-row',
+    el('label', {}, remember, ' تذكرني'),
+    link('نسيت كلمة المرور؟', async () => {
+      if (!email.input.value || !email.input.checkValidity()) { say('اكتب إيميلك الأول.'); email.input.focus(); return }
+      try { await auth.sendPasswordResetEmail(email.input.value.trim()); say('لو الإيميل مسجل، هيوصلك لينك تغيير كلمة المرور. بص في Spam كمان.') }
+      catch (e) { fail(e) }
+    })));
+
+  const form = el('form', { className: 'lg-card', onsubmit: async e => {
+      e.preventDefault(); go.disabled = true; say('');
+      try {
+        const mail = email.input.value.trim(), pw = pass.input.value;
+        if (up) {
+          if (!name.input.value.trim()) { say('اكتب اسمك.'); go.disabled = false; return }
+          signup = { name: name.input.value.trim(), birth: birth.input.value, year: year.value, phone: phone.input.value };
+          await keep(true); await auth.createUserWithEmailAndPassword(mail, pw);
+        } else { await keep(remember.checked); await auth.signInWithEmailAndPassword(mail, pw) }
+      } catch (err) { signup = null; go.disabled = false; fail(err) }
+    } },
+    el('h1', {}, up ? 'إنشاء حساب جديد' : 'تسجيل الدخول'),
+    txt('p', up ? 'املا بياناتك وابدأ مذاكرة' : 'مرحباً بك مجدداً في اتعلم بمزاج'),
+    ...fields, go, txt('p', '', 'lg-msg'),
+    ...(up ? [] : [el('button', { type: 'button', className: 'lg-g', onclick: async () => { await keep(remember.checked); signIn() } },
+      el('b', { textContent: 'G' }), 'الدخول باستخدام جوجل')]),
+    div('', up ? 'عندك حساب؟ ' : 'ليس لديك حساب؟ ', link(up ? 'تسجيل الدخول' : 'إنشاء حساب جديد', to(up ? 'in' : 'up'))));
+  form.querySelector('.lg-msg').setAttribute('role', 'alert');
+
+  gateEl.replaceChildren(
+    el('button', { type: 'button', className: 'lg-theme', ariaLabel: dark ? 'الوضع الفاتح' : 'الوضع الغامق',
+      onclick: () => { pref.theme = dark ? 'light' : 'dark'; savePref(); render(); drawGate() } }, ic(dark ? 'sun' : 'moon')),
+    div('lg-wrap', div('lg-art', el('img', { src: 'login-art.webp', alt: 'اتعلم بمزاج، معًا نصل لأعلى' })), form));
+}
+
+function gate(show) {
+  const app = [...document.body.children].filter(n => n !== gateEl && n.tagName !== 'SCRIPT');
+  app.forEach(n => { n.inert = show });
+  if (!show) { gateEl?.remove(); gateEl = null; return }
+  document.querySelectorAll('dialog.um-d').forEach(x => x.remove());
+  if (!gateEl) { gateEl = el('div', { className: 'lg', dir: 'rtl' }); document.body.append(gateEl); mode = 'in'; drawGate() }
+}
+if (!localStorage.getItem('fb-uid')) gate(true);
+
 auth.onAuthStateChanged(u => {
-  clearTimeout(timer); user = u; ready = false; paint();
+  clearTimeout(timer); user = u; ready = false; paint(); gate(!u);
   if (u) load(u).catch(e => { console.warn(e); setStatus('تعذر تحميل تقدمك') ; alert('تعذر تحميل تقدمك: ' + (e.code || e.message)) });
 });
 addEventListener('online', () => { if (user) ready ? push() : load(user).catch(console.warn) });
