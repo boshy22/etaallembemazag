@@ -96,10 +96,29 @@ const b = document.createElement('button');
 b.type = 'button'; b.className = 'btn'; b.id = 'gauth';
 document.querySelector('header.top').append(b);
 function paint() {
-  b.textContent = user ? 'تسجيل خروج' : 'دخول بـ Google';
-  b.title = user ? (user.email + (status ? ' · ' + status : '')) : 'احفظ تقدمك على حسابك';
+  b.textContent = 'دخول بـ Google';
+  b.title = 'احفظ تقدمك على حسابك';
+  b.style.display = user ? 'none' : '';      // بعد الدخول: الخروج من الإعدادات بس
   inDialog();
+  inSettings();
 }
+/* كارت الحساب في صفحة الإعدادات */
+function inSettings() {
+  const v = document.querySelector('#v');
+  if (!v || !location.hash.startsWith('#settings')) return;
+  v.querySelector('.gacc')?.remove();
+  const card = document.createElement('div'); card.className = 'card box gacc';
+  const title = document.createElement('h3'); title.textContent = 'الحساب';
+  const info = document.createElement('p'); info.dir = 'auto';
+  info.textContent = user ? user.email + (status ? ' · ' + status : '') : 'سجّل دخول عشان تقدمك يتحفظ على حسابك';
+  const act = document.createElement('button'); act.type = 'button'; act.className = 'btn';
+  act.textContent = user ? 'تسجيل خروج' : 'دخول بـ Google';
+  act.onclick = () => user ? signOut() : signIn();
+  card.append(title, info, act); v.append(card);
+}
+const settingsPage = pages.settings;
+pages.settings = (...args) => { settingsPage(...args); inSettings() };
+
 /* نفس الزرار جوه نافذة الترحيب (النافذة بتغطي الشريط اللي فوق) */
 function inDialog() {
   const form = document.querySelector('dialog.um-d form');
@@ -116,7 +135,7 @@ function inDialog() {
   if (user && first && !first.value) first.value = (user.displayName || '').split(' ')[0];
 }
 const setStatus = s => { status = s; paint() };
-b.onclick = () => user ? signOut() : signIn();
+b.onclick = signIn;
 paint();
 new MutationObserver(inDialog).observe(document.body, { childList: true });
 
