@@ -98,10 +98,27 @@ document.querySelector('header.top').append(b);
 function paint() {
   b.textContent = user ? 'تسجيل خروج' : 'دخول بـ Google';
   b.title = user ? (user.email + (status ? ' · ' + status : '')) : 'احفظ تقدمك على حسابك';
+  inDialog();
+}
+/* نفس الزرار جوه نافذة الترحيب (النافذة بتغطي الشريط اللي فوق) */
+function inDialog() {
+  const form = document.querySelector('dialog.um-d form');
+  if (!form) return;
+  let g = form.querySelector('.gauth-d');
+  if (!g) {
+    g = document.createElement('button');
+    g.type = 'button'; g.className = 'um-b gauth-d';
+    g.onclick = () => { if (!user) signIn() };
+    form.append(g);
+  }
+  g.textContent = user ? '✓ دخلت بـ ' + user.email + '، كمّل بياناتك' : 'دخول بـ Google';
+  const first = form.querySelector('input');
+  if (user && first && !first.value) first.value = (user.displayName || '').split(' ')[0];
 }
 const setStatus = s => { status = s; paint() };
 b.onclick = () => user ? signOut() : signIn();
 paint();
+new MutationObserver(inDialog).observe(document.body, { childList: true });
 
 auth.onAuthStateChanged(u => {
   user = u; ready = false; paint();
