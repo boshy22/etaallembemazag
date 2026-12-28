@@ -287,7 +287,16 @@ dialog.um-d{display:none}
 .lg-theme{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:12px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center}
 @media(min-width:900px){.lg-art{order:1}}
 .lg-g b{color:#4285f4;font-size:1.3rem}
-@media(max-width:760px){.lg-art{flex-basis:100%;max-width:300px}.lg-card{flex-basis:100%;padding:20px}}` }));
+@media(max-width:760px){
+.lg{padding:calc(8px + env(safe-area-inset-top,0px)) 12px 12px}
+.lg-wrap{gap:8px}
+.lg-art{flex-basis:100%;display:flex;justify-content:center}.lg-art img{width:auto;height:clamp(90px,17vh,170px);border-radius:18px}
+.lg-card{flex-basis:100%;padding:14px 16px;gap:8px;border-radius:22px}
+.lg-card h1{font-size:1.3rem}.lg-card p{font-size:.9rem}
+.lg-f{border-radius:14px}.lg .lg-f input,.lg .lg-f select{padding:9px 0;min-height:0;font-size:16px}
+.lg .lg-main,.lg .lg-g{padding:9px;min-height:0}
+.lg-msg:empty{display:none}
+.lg-theme{width:38px;height:38px}}` }));
 Object.assign(P_, {
   lock: 'M6 11h12v10H6zM8 11V8a4 4 0 018 0v3',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 100 6 3 3 0 000-6z',
