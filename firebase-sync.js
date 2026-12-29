@@ -272,6 +272,9 @@ dialog.um-d{display:none}
 .lg-art{flex:1 1 380px;max-width:560px}.lg-art img{width:100%;display:block;border-radius:28px}
 .lg-card{flex:0 1 460px;width:100%;background:var(--card);border-radius:28px;padding:28px;box-shadow:var(--shadow);display:grid;gap:12px;text-align:center}
 .lg-card h1,.lg-card p{margin:0}
+.lg,.lg *{box-sizing:border-box}
+.lg-card{grid-template-columns:minmax(0,1fr);min-width:0}.lg-card>*{min-width:0;max-width:100%}
+.lg .lg-f input,.lg .lg-f select{width:100%}
 .lg-f{position:relative;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:18px;padding:0 14px;text-align:start}
 .lg-f:focus-within{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri)}
 .lg-f .ic{color:var(--pri);flex:none}
